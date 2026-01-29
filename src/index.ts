@@ -6,7 +6,10 @@ async function main() {
   const handle = open(LOGITECH_VENDOR_ID, LOGITECH_PRODUCT_ID);
 
   if (!handle || handle === 0) {
-    console.error("❌ 디바이스를 열 수 없습니다");
+    console.log(JSON.stringify({
+      success: false,
+      error: "디바이스를 열 수 없습니다"
+    }));
     return;
   }
 
@@ -15,11 +18,19 @@ async function main() {
     const battery = device.getBatteryStatus();
 
     if (battery) {
-      console.log(`🔋 배터리: ${battery.percent}%`);
-      console.log(`📊 상태: ${battery.status}`);
-      console.log(`🔌 충전: ${battery.charging ? "충전 중" : "충전 안 함"}`);
+      console.log(JSON.stringify({
+        success: true,
+        battery: {
+          percent: battery.percent,
+          status: battery.status,
+          charging: battery.charging
+        }
+      }));
     } else {
-      console.error("❌ 배터리 상태를 읽을 수 없습니다");
+      console.log(JSON.stringify({
+        success: false,
+        error: "배터리 상태를 읽을 수 없습니다"
+      }));
     }
   } finally {
     close(handle);
@@ -31,7 +42,10 @@ try {
   init();
   await main();
 } catch (e: unknown) {
-  console.error(e instanceof Error ? e.message : String(e));
+  console.log(JSON.stringify({
+    success: false,
+    error: e instanceof Error ? e.message : String(e)
+  }));
 } finally {
   exit();
 }
