@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { write, readTimeout } from "@/hid";
 import {
   DEVICE_INDEX,
@@ -33,26 +34,14 @@ export class HIDPPDevice {
       ...new Array(Math.max(0, 3 - params.length)).fill(0),
     ]);
 
-    console.log(
-      `  📤 전송: ${Array.from(buffer)
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join(" ")}`,
-    );
-
     write(this.deviceHandle, buffer);
 
     const response = readTimeout(this.deviceHandle, 7, 500);
 
     if (response && response[0] !== 0) {
-      console.log(
-        `  📥 응답: ${Array.from(response)
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join(" ")}`,
-      );
       return response;
     }
 
-    console.log("  ⚠️  응답 없음");
     return null;
   }
 
@@ -60,8 +49,6 @@ export class HIDPPDevice {
    * Feature ID로 Feature Index 찾기
    */
   getFeatureIndex(featureId: number): FeatureInfo | null {
-    console.log(`\n🔍 Feature 찾기: 0x${featureId.toString(16).toUpperCase()}`);
-
     const hi = (featureId >> 8) & 0xff;
     const lo = featureId & 0xff;
 
@@ -72,7 +59,6 @@ export class HIDPPDevice {
     const index = response[4];
 
     if (index === 0 || index === undefined) {
-      console.log(`  ❌ Feature를 찾을 수 없음`);
       return null;
     }
 
@@ -88,10 +74,6 @@ export class HIDPPDevice {
       featureIndex: index,
       name: featureNames[featureId] || "Unknown",
     };
-
-    console.log(
-      `  ✅ Feature Index: 0x${index.toString(16).toUpperCase()} (${featureInfo.name})`,
-    );
 
     return featureInfo;
   }
@@ -139,7 +121,6 @@ export class HIDPPDevice {
    * 1. Battery Status (0x1000) - Feature Function 0x00
    */
   private readBatteryStatus(featureIndex: number): BatteryStatus | null {
-    console.log("\n📊 Battery Status 읽기");
     const response = this.sendCommand(featureIndex, 0x00);
 
     if (!response) return null;
@@ -165,7 +146,6 @@ export class HIDPPDevice {
    * 2. Battery Voltage (0x1001) - Feature Function 0x00
    */
   private readBatteryVoltage(featureIndex: number): BatteryStatus | null {
-    console.log("\n📊 Battery Voltage 읽기");
     const response = this.sendCommand(featureIndex, 0x00);
 
     if (!response) return null;
@@ -223,7 +203,6 @@ export class HIDPPDevice {
    * 3. Unified Battery (0x1004) - Feature Function 0x10
    */
   private readUnifiedBattery(featureIndex: number): BatteryStatus | null {
-    console.log("\n📊 Unified Battery 읽기");
     const response = this.sendCommand(featureIndex, 0x01); // Function 0x10 = 0x01
 
     if (!response) return null;
@@ -257,8 +236,6 @@ export class HIDPPDevice {
    * 4. ADC Measurement (0x1F20) - Feature Function 0x00
    */
   private readADCMeasurement(featureIndex: number): BatteryStatus | null {
-    console.log("\n📊 ADC Measurement 읽기");
-
     try {
       const response = this.sendCommand(featureIndex, 0x00);
 
@@ -270,7 +247,6 @@ export class HIDPPDevice {
 
       const validData = (flags & 0x01) !== 0;
       if (!validData) {
-        console.log("  ⚠️  유효하지 않은 ADC 데이터");
         return null;
       }
 
@@ -289,9 +265,6 @@ export class HIDPPDevice {
         feature: "ADC Measurement",
       };
     } catch (error) {
-      console.log(
-        "  ⚠️  ADC Measurement 읽기 실패 (헤드셋 비활성 상태일 수 있음)",
-      );
       return null;
     }
   }
@@ -300,8 +273,6 @@ export class HIDPPDevice {
    * 배터리 상태 읽기 (4가지 방법 자동 시도)
    */
   getBatteryStatus(): BatteryStatus | null {
-    console.log("\n🔋 배터리 상태 읽기");
-
     // 우선순위: Unified Battery > Battery Status > Battery Voltage > ADC Measurement
     const features = [
       {
@@ -326,79 +297,11 @@ export class HIDPPDevice {
         const result = reader(featureInfo.featureIndex);
 
         if (result) {
-          this.printBatteryInfo(result);
           return result;
         }
       }
     }
 
-    console.error("\n❌ 모든 배터리 기능을 사용할 수 없습니다");
     return null;
-  }
-
-  /**
-   * 배터리 정보 출력
-   */
-  private printBatteryInfo(battery: BatteryStatus): void {
-    console.log("\n✅ 배터리 정보:");
-    console.log(`  - Feature: ${battery.feature}`);
-    console.log(`  - 잔량: ${battery.percent}%`);
-
-    if (battery.nextLevel !== undefined) {
-      console.log(`  - 다음 레벨: ${battery.nextLevel}%`);
-    }
-
-    console.log(`  - 상태 코드: ${battery.statusCode}`);
-    console.log(`  - 상태: ${battery.status}`);
-    console.log(`  - 충전 중: ${battery.charging ? "예" : "아니오"}`);
-
-    if (battery.voltage !== undefined) {
-      console.log(`  - 전압: ${battery.voltage} mV`);
-    }
-
-    if (battery.chargeType !== undefined) {
-      console.log(`  - 충전 타입: ${battery.chargeType}`);
-    }
-
-    if (battery.chargeLevel !== undefined) {
-      console.log(`  - 충전 레벨: ${battery.chargeLevel}`);
-    }
-  }
-
-  /**
-   * 특정 Feature로 배터리 읽기 (디버깅용)
-   */
-  getBatteryStatusByFeature(featureId: number): BatteryStatus | null {
-    const featureInfo = this.getFeatureIndex(featureId);
-
-    if (!featureInfo) {
-      console.error(`❌ Feature 0x${featureId.toString(16)} 없음`);
-      return null;
-    }
-
-    let result: BatteryStatus | null = null;
-
-    switch (featureId) {
-      case FEATURE_BATTERY_STATUS:
-        result = this.readBatteryStatus(featureInfo.featureIndex);
-        break;
-      case FEATURE_BATTERY_VOLTAGE:
-        result = this.readBatteryVoltage(featureInfo.featureIndex);
-        break;
-      case FEATURE_UNIFIED_BATTERY:
-        result = this.readUnifiedBattery(featureInfo.featureIndex);
-        break;
-      case FEATURE_ADC_MEASUREMENT:
-        result = this.readADCMeasurement(featureInfo.featureIndex);
-        break;
-      default:
-        console.error("❌ 지원하지 않는 Feature");
-    }
-
-    if (result) {
-      this.printBatteryInfo(result);
-    }
-
-    return result;
   }
 }

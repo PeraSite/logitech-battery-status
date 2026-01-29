@@ -10,14 +10,19 @@ async function main() {
     return;
   }
 
-  console.log("✅ 디바이스 열기 성공\n");
-
   try {
     const device = new HIDPPDevice(handle);
-    device.getBatteryStatus();
+    const battery = device.getBatteryStatus();
+
+    if (battery) {
+      console.log(`🔋 배터리: ${battery.percent}%`);
+      console.log(`📊 상태: ${battery.status}`);
+      console.log(`🔌 충전: ${battery.charging ? "충전 중" : "충전 안 함"}`);
+    } else {
+      console.error("❌ 배터리 상태를 읽을 수 없습니다");
+    }
   } finally {
     close(handle);
-    console.log("\n✅ 디바이스 닫기 완료");
   }
 }
 
@@ -26,7 +31,7 @@ try {
   init();
   await main();
 } catch (e: unknown) {
-  console.error(e);
+  console.error(e instanceof Error ? e.message : String(e));
 } finally {
   exit();
 }
