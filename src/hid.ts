@@ -116,6 +116,11 @@ export const open = (
   return api.hid_open(vendorId, productId, serialPtr);
 };
 
+export const openPath = (path: string) => {
+  const pathBuffer = new TextEncoder().encode(path + "\0");
+  return api.hid_open_path(ptr(pathBuffer));
+};
+
 export const close = (device: number) => {
   api.hid_close(device as Pointer);
 };
