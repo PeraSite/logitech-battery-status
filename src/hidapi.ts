@@ -1,6 +1,7 @@
 import { dlopen, FFIType } from "bun:ffi";
 
-const path = `/opt/homebrew/opt/hidapi/lib/libhidapi.dylib`;
+const path =
+  Bun.env.HIDAPI_PATH ?? `/opt/homebrew/opt/hidapi/lib/libhidapi.dylib`;
 
 const { symbols: hidapi } = dlopen(path, {
   // 초기화/종료
